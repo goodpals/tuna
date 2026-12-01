@@ -1,0 +1,16 @@
+name: tuna
+description: CLI guitar tuner
+version: 0.0.1
+repository: https://github.com/goodpals/tuna
+
+environment:
+  sdk: ^3.14.0
+
+dependencies:
+  args: ^2.7.0
+  hum: ^0.1.2
+  hum_cpal: ^0.1.1
+
+dev_dependencies:
+  lints: ^6.0.0
+  test: ^1.25.6
