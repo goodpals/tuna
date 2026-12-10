@@ -160,24 +160,26 @@ class const TunerUi() {
     final inTune = pitch != null && pitch.isLive && pitch.isInTune;
     final needlePos = pitch == null ? -1 : _needleIndex(pitch, gaugeWidth);
     final needleColor = _noteColor(pitch);
+    final centerColor = inTune ? ansiGreen : ansiWhite;
 
-    final buf = StringBuffer();
-    for (int i = 0; i < gaugeWidth; i++) {
-      if (i == needlePos) {
-        buf.write('$needleColor$ansiBold●$ansiReset');
-      } else if (i == center) {
-        final centerColor = inTune ? ansiGreen : ansiWhite;
-        buf.write('$centerColor$ansiBold┃$ansiReset');
-      } else if (i == center - 1 || i == center + 1) {
-        buf.write(inTune ? '$ansiGreen═$ansiReset' : '$ansiGray─$ansiReset');
-      } else if (i == 0 ||
+    String glyph(int i) {
+      if (i == needlePos) return '$needleColor$ansiBold●$ansiReset';
+      if (i == center) return '$centerColor$ansiBold┃$ansiReset';
+      if ((i - center).abs() == 1) {
+        return inTune ? '$ansiGreen═$ansiReset' : '$ansiGray─$ansiReset';
+      }
+      if (i == 0 ||
           i == gaugeWidth - 1 ||
           i == quarter ||
           i == gaugeWidth - 1 - quarter) {
-        buf.write('$ansiGray┼$ansiReset');
-      } else {
-        buf.write('$ansiGray─$ansiReset');
+        return '$ansiGray┼$ansiReset';
       }
+      return '$ansiGray─$ansiReset';
+    }
+
+    final buf = StringBuffer();
+    for (int i = 0; i < gaugeWidth; i++) {
+      buf.write(glyph(i));
     }
     return buf.toString();
   }
