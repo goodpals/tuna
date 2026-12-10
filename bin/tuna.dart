@@ -1,7 +1,7 @@
-import 'dart:io' show exit;
+import 'dart:io' show exitCode;
 
 import 'package:tuna/tuna.dart';
 
-Future<void> main() async {
-  exit(await TunerApp().run());
+Future<void> main(List<String> arguments) async {
+  exitCode = await runCli(arguments);
 }

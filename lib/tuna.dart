@@ -3,6 +3,7 @@ library;
 
 export 'src/audio/pitch_smoother.dart';
 export 'src/audio/tuner_engine.dart';
+export 'src/cli.dart';
 export 'src/screens/settings_screen.dart';
 export 'src/screens/tuner_screen.dart';
 export 'src/settings/settings_store.dart';

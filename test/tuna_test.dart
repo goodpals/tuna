@@ -342,4 +342,74 @@ void main() {
       expect(stack.current, same(root));
     });
   });
+
+  group('runCli', () {
+    test('prints version on --version and -v without launching app', () async {
+      bool launched = false;
+      for (final flag in ['--version', '-v']) {
+        final out = StringBuffer();
+        final err = StringBuffer();
+        final code = await runCli(
+          [flag],
+          out: out,
+          err: err,
+          runApp: () async {
+            launched = true;
+            return 0;
+          },
+        );
+        expect(code, 0);
+        expect(out.toString().trim(), 'tuna $tunaVersion');
+        expect(err.isEmpty, isTrue);
+      }
+      expect(launched, isFalse);
+    });
+
+    test('prints usage on --help and -h without launching app', () async {
+      for (final flag in ['--help', '-h']) {
+        final out = StringBuffer();
+        final err = StringBuffer();
+        final code = await runCli(
+          [flag],
+          out: out,
+          err: err,
+          runApp: () async => 99,
+        );
+        expect(code, 0);
+        expect(out.toString(), contains('Usage: tuna [options]'));
+        expect(out.toString(), contains('--version'));
+        expect(err.isEmpty, isTrue);
+      }
+    });
+
+    test('returns 64 and writes to stderr on invalid flags or args', () async {
+      final out = StringBuffer();
+      final err = StringBuffer();
+      final code = await runCli(
+        ['--nope'],
+        out: out,
+        err: err,
+        runApp: () async => 0,
+      );
+      expect(code, 64);
+      expect(out.isEmpty, isTrue);
+      expect(err.toString(), contains('Could not find an option'));
+      expect(err.toString(), contains('Usage: tuna [options]'));
+    });
+
+    test('launches app when called with no arguments', () async {
+      bool launched = false;
+      final code = await runCli(
+        [],
+        out: StringBuffer(),
+        err: StringBuffer(),
+        runApp: () async {
+          launched = true;
+          return 0;
+        },
+      );
+      expect(code, 0);
+      expect(launched, isTrue);
+    });
+  });
 }
