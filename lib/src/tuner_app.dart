@@ -73,7 +73,7 @@ class TunerApp({
           // Cancelled device switch — resume previous device.
         } else {
           final deviceChanged =
-              activeDevice != null && activeDevice.id != picked.id;
+          _settings.deviceId != null && _settings.deviceId != picked.id;
           activeDevice = picked;
           final nextSettings = _settings.copyWith(
             deviceId: picked.id,
