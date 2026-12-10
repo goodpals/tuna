@@ -46,7 +46,10 @@ void main() {
           t0.add(Duration(milliseconds: i * 10)),
         );
       }
-      expect(smoother.current(t0.add(const Duration(milliseconds: 20)))!.note.name, 'E2');
+      expect(
+        smoother.current(t0.add(const Duration(milliseconds: 20)))!.note.name,
+        'E2',
+      );
 
       // Feed two readings of A2 (110 Hz) so the 3-sample median switches to A2.
       smoother.add(
@@ -87,17 +90,44 @@ void main() {
     });
   });
 
+  group('TunerSettings', () {
+    test('clamps a4 and gateDb bounds in copyWith', () {
+      const defaults = TunerSettings();
+      expect(defaults.isDefaultA4, isTrue);
+
+      final clamped = defaults.copyWith(a4: 500.0, gateDb: -100.0);
+      expect(clamped.a4, TunerSettings.maxA4);
+      expect(clamped.gateDb, TunerSettings.minGateDb);
+      expect(clamped.isDefaultA4, isFalse);
+    });
+  });
+
+  group('parseKey', () {
+    test('decodes arrows, control keys, and chars', () {
+      expect(parseKey([0x1b, 0x5b, 0x41]), isA<ArrowUpKey>());
+      expect(parseKey([0x1b, 0x5b, 0x42]), isA<ArrowDownKey>());
+      expect(parseKey([0x1b, 0x5b, 0x43]), isA<ArrowRightKey>());
+      expect(parseKey([0x1b, 0x5b, 0x44]), isA<ArrowLeftKey>());
+      expect(parseKey([0x03]), isA<CtrlCKey>());
+      expect(parseKey([0x1b]), isA<EscapeKey>());
+      expect(parseKey([0x0d]), isA<EnterKey>());
+      expect(parseKey([0x20]), isA<SpaceKey>());
+      expect(
+        parseKey('s'.codeUnits),
+        isA<CharKey>().having((k) => k.char, 'char', 's'),
+      );
+      expect(parseKey([]), isNull);
+    });
+  });
+
   group('TunerUi', () {
     test('renders idle and pitched frames cleanly', () {
       final ui = TunerUi();
       const idle = TunerViewState(
         deviceName: 'Scarlett 2i2 USB',
         sampleRate: 48000,
-        channel: 0,
         channelCount: 2,
-        a4: 440.0,
-        gateDb: -55.0,
-        useSharps: true,
+        settings: TunerSettings(),
         pitch: null,
         rawClarity: 0.0,
         meter: null,
@@ -111,11 +141,8 @@ void main() {
       final pitched = TunerViewState(
         deviceName: 'Scarlett 2i2 USB',
         sampleRate: 48000,
-        channel: 1,
         channelCount: 2,
-        a4: 440.0,
-        gateDb: -55.0,
-        useSharps: false,
+        settings: const TunerSettings(channel: 1, useSharps: false),
         pitch: SmoothedPitch(
           frequency: 82.41,
           note: Note.parse('E2'),
@@ -143,11 +170,8 @@ void main() {
         deviceName: 'Scarlett 2i2 4th Gen',
         sampleRate: 48000,
         canSwitchDevice: true,
-        channel: 0,
         channelCount: 4,
-        a4: 440.0,
-        gateDb: -55.0,
-        useSharps: true,
+        settings: TunerSettings(),
         selected: SettingsItem.device,
         meter: MeterReading([ChannelLevel(peak: 0.0005, rms: 0.0002)]),
       );
@@ -164,11 +188,8 @@ void main() {
         deviceName: 'Scarlett 2i2 4th Gen',
         sampleRate: 48000,
         canSwitchDevice: true,
-        channel: 1,
         channelCount: 4,
-        a4: 442.0,
-        gateDb: -55.0,
-        useSharps: false,
+        settings: TunerSettings(channel: 1, a4: 442.0, useSharps: false),
         selected: SettingsItem.a4,
         meter: MeterReading([ChannelLevel(peak: 0.25, rms: 0.1)]),
       );
@@ -178,6 +199,71 @@ void main() {
       expect(openFrame, contains('[r] reset'));
       expect(openFrame, contains('Flats (b)'));
       expect(openFrame, contains('OPEN'));
+    });
+  });
+
+  group('ScreenStack & SettingsScreen', () {
+    test('navigates rows, adjusts settings, and pops back to root', () async {
+      double a4 = 440.0;
+      bool popped = false;
+
+      final root = TunerScreen(
+        buildState: () => const TunerViewState(
+          deviceName: 'Test Mic',
+          sampleRate: 48000,
+          channelCount: 1,
+          settings: TunerSettings(),
+          pitch: null,
+          rawClarity: 0.0,
+          meter: null,
+        ),
+        onOpenSettings: () {},
+        onQuit: () {},
+      );
+
+      final stack = ScreenStack(initial: root);
+      final settingsScreen = SettingsScreen(
+        canSwitchDevice: false,
+        buildState: (selected) => SettingsViewState(
+          deviceName: 'Test Mic',
+          sampleRate: 48000,
+          canSwitchDevice: false,
+          channelCount: 1,
+          settings: TunerSettings(a4: a4),
+          selected: selected,
+          meter: null,
+        ),
+        onAdjustChannel: (_) async {},
+        onAdjustA4: (delta) => a4 += delta,
+        onResetA4: () => a4 = 440.0,
+        onAdjustGate: (_) async {},
+        onToggleAccidentals: () {},
+        onSwitchDevice: () {},
+        onBack: () {
+          popped = true;
+          stack.pop();
+        },
+        onQuit: () {},
+      );
+
+      stack.push(settingsScreen);
+      expect(stack.current, same(settingsScreen));
+
+      // Move down twice (device -> channel -> a4) and increment A4.
+      await stack.current.onKey(const ArrowDownKey());
+      await stack.current.onKey(const ArrowDownKey());
+      expect(settingsScreen.selected, SettingsItem.a4);
+
+      await stack.current.onKey(const ArrowRightKey());
+      expect(a4, 441.0);
+
+      // Reset A4 with 'r', then pop back with Escape.
+      await stack.current.onKey(const CharKey('r'));
+      expect(a4, 440.0);
+
+      await stack.current.onKey(const EscapeKey());
+      expect(popped, isTrue);
+      expect(stack.current, same(root));
     });
   });
 }

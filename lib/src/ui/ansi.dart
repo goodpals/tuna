@@ -42,3 +42,11 @@ String centerAnsi(String text, int width) {
   final left = pad ~/ 2;
   return '${' ' * left}$text';
 }
+
+/// Truncates plain [text] to at most [maxLength] characters, appending an
+/// ellipsis (`…`) when truncated.
+String truncateText(String text, int maxLength) {
+  if (maxLength <= 1) return '';
+  if (text.length <= maxLength) return text;
+  return '${text.substring(0, maxLength - 1)}…';
+}

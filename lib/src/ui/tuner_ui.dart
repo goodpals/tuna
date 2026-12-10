@@ -1,74 +1,55 @@
 import 'package:hum/hum.dart';
 
 import '../audio/pitch_smoother.dart';
+import '../settings/tuner_settings.dart';
 import 'ansi.dart';
 import 'big_note.dart';
+import 'frame.dart';
 import 'level_meter.dart';
 
 /// Snapshot of everything needed to render one frame of the tuner UI.
 class const TunerViewState({
   required final String deviceName,
   required final int sampleRate,
-  required final int channel,
   required final int channelCount,
-  required final double a4,
-  required final double gateDb,
-  required final bool useSharps,
+  required final TunerSettings settings,
   required final SmoothedPitch? pitch,
   required final double rawClarity,
   required final MeterReading? meter,
   final String? errorMessage,
 }) {
-  /// Formatted channel label (e.g. `'Ch 1/2'`).
-  String get channelLabel => 'Ch ${channel + 1}/$channelCount';
+  /// Formatted channel label (e.g. `'Ch 1/4'`).
+  String get channelLabel => 'Ch ${settings.channel + 1}/$channelCount';
 }
 
 /// Renders the chromatic tuner TUI into an ANSI string buffer.
-class TunerUi {
-  static const int _minWidth = 60;
-  static const int _maxWidth = 76;
-
+class const TunerUi() {
   /// Formats a complete frame ready to write directly to `stdout`.
   String render(TunerViewState state, {int terminalWidth = 72}) {
-    final width = terminalWidth.clamp(_minWidth, _maxWidth);
-    final innerWidth = width - 4; // ' │ ' + content + ' │'
-
-    final buf = StringBuffer()..write(ansiCursorHome);
-
-    void line(String text) => buf.writeln('$text$ansiClearToEndOfLine');
-
-    void boxLine(String content) {
-      final pad = innerWidth - visibleLength(content);
-      final rightPad = pad > 0 ? ' ' * pad : '';
-      line(' $ansiGray│$ansiReset $content$rightPad $ansiGray│$ansiReset');
-    }
-
+    final frame = Frame(terminalWidth: terminalWidth);
     final pitch = state.pitch;
+    final settings = state.settings;
 
     // 1. Header
-    final deviceLabel = _truncate(state.deviceName, width - 34);
+    final deviceLabel = truncateText(state.deviceName, frame.width - 34);
     final chInfo = state.channelCount > 1 ? ' · ${state.channelLabel}' : '';
-    final headerLeft =
-        '$ansiBold$ansiCyan♫ TUNA$ansiReset  $ansiGray$deviceLabel$chInfo '
-        '(${state.sampleRate} Hz)$ansiReset';
-    final headerRight = '$ansiGray[q] Quit$ansiReset';
-    final headerGap = (width - 2) -
-        visibleLength(headerLeft) -
-        visibleLength(headerRight);
-    line(' $headerLeft${' ' * (headerGap > 1 ? headerGap : 1)}$headerRight');
-    line(' $ansiGray┌${'─' * (width - 2)}┐$ansiReset');
+    frame.splitLine(
+      '$ansiBold$ansiCyan♫ TUNA$ansiReset  $ansiGray$deviceLabel$chInfo '
+      '(${state.sampleRate} Hz)$ansiReset',
+      '$ansiGray[q] Quit$ansiReset',
+    );
+    frame.topBorder();
 
     // 2. Big Note Readout
-    boxLine('');
+    frame.boxLine();
     final noteText = pitch != null
-        ? midiToNote(pitch.note.midi, useSharps: state.useSharps)
+        ? midiToNote(pitch.note.midi, useSharps: settings.useSharps)
         : '--';
     final noteColor = _noteColor(pitch);
-    final bigRows = renderBigNote(noteText);
-    for (final row in bigRows) {
-      boxLine(centerAnsi('$noteColor$ansiBold$row$ansiReset', innerWidth));
+    for (final row in renderBigNote(noteText)) {
+      frame.boxCentered('$noteColor$ansiBold$row$ansiReset');
     }
-    boxLine('');
+    frame.boxLine();
 
     // 3. Status / Frequency / Cents line
     if (pitch != null) {
@@ -77,69 +58,58 @@ class TunerUi {
       final freqStr = '${pitch.frequency.toStringAsFixed(2)} Hz';
       final badge = _tuningBadge(pitch);
       final heldTag = pitch.isLive ? '' : ' $ansiGray(held)$ansiReset';
-      boxLine(
-        centerAnsi(
-          '$ansiWhite$freqStr$ansiReset   $noteColor$ansiBold$centsStr$ansiReset   $badge$heldTag',
-          innerWidth,
-        ),
+      frame.boxCentered(
+        '$ansiWhite$freqStr$ansiReset   $noteColor$ansiBold$centsStr$ansiReset   '
+        '$badge$heldTag',
       );
     } else {
-      boxLine(
-        centerAnsi('${ansiGray}Play a note to tune...$ansiReset', innerWidth),
-      );
+      frame.boxCentered('${ansiGray}Play a note to tune...$ansiReset');
     }
-    boxLine('');
+    frame.boxLine();
 
     // 4. Cents Needle Gauge (-50c .. +50c)
-    final gaugeWidth = _odd(innerWidth - 10);
-    boxLine(centerAnsi(_buildGaugePointerRow(pitch, gaugeWidth), innerWidth));
-    boxLine(centerAnsi(_buildGaugeTrackRow(pitch, gaugeWidth), innerWidth));
-    boxLine(centerAnsi(_buildGaugeLabelsRow(gaugeWidth), innerWidth));
-    boxLine('');
+    final gaugeWidth = _odd(frame.innerWidth - 10);
+    frame.boxCentered(_buildGaugePointerRow(pitch, gaugeWidth));
+    frame.boxCentered(_buildGaugeTrackRow(pitch, gaugeWidth));
+    frame.boxCentered(_buildGaugeLabelsRow(gaugeWidth));
+    frame.boxLine();
 
-    // 5. Divider inside box
-    line(' $ansiGray├${'─' * (width - 2)}┤$ansiReset');
-
-    // 6. Input Level Meter + Clarity
+    // 5. Input Level Meter + Clarity
+    frame.divider();
     final clarityPct =
         ((pitch?.clarity ?? state.rawClarity) * 100).round().clamp(0, 100);
     final meterBar = formatLevelMeter(
       state.meter?.mono,
-      barWidth: (innerWidth - 32).clamp(16, 36),
+      barWidth: (frame.innerWidth - 32).clamp(16, 36),
     );
-    final clarityLabel = '$ansiGray Clarity$ansiReset '
-        '${clarityPct.toString().padLeft(3)}%';
-    boxLine('$meterBar  $clarityLabel');
+    final clarityLabel =
+        '$ansiGray Clarity$ansiReset ${clarityPct.toString().padLeft(3)}%';
+    frame.boxLine('$meterBar  $clarityLabel');
 
-    // Optional error banner
     if (state.errorMessage case final err?) {
-      boxLine('$ansiRed$ansiBold! ${_truncate(err, innerWidth - 2)}$ansiReset');
+      frame.boxLine(
+        '$ansiRed$ansiBold! ${truncateText(err, frame.innerWidth - 2)}$ansiReset',
+      );
     }
 
-    line(' $ansiGray└${'─' * (width - 2)}┘$ansiReset');
+    frame.bottomBorder();
 
-    // 7. Footer: passive status on the left, Settings action on the right
-    final accidental = state.useSharps ? '#' : 'b';
-    final a4IsDefault = (state.a4 - 440.0).abs() < 0.05;
-    final a4Text = a4IsDefault
-        ? '${ansiGray}A4 ${state.a4.toStringAsFixed(0)}Hz$ansiReset'
-        : '${ansiYellow}A4 ${state.a4.toStringAsFixed(0)}Hz$ansiReset';
-    final footerLeft =
-        '$a4Text  $ansiGray·  Gate ${state.gateDb.toStringAsFixed(0)}dB  '
-        '·  $accidental$ansiReset';
-    final footerRight = '$ansiCyan[s]$ansiReset ${ansiGray}Settings$ansiReset';
-    final footerGap = (width - 2) -
-        visibleLength(footerLeft) -
-        visibleLength(footerRight);
-    line(' $footerLeft${' ' * (footerGap > 1 ? footerGap : 1)}$footerRight');
+    // 6. Footer: passive status on the left, Settings action on the right
+    final accidental = settings.useSharps ? '#' : 'b';
+    final a4Text = settings.isDefaultA4
+        ? '${ansiGray}A4 ${settings.a4.toStringAsFixed(0)}Hz$ansiReset'
+        : '${ansiYellow}A4 ${settings.a4.toStringAsFixed(0)}Hz$ansiReset';
+    frame.splitLine(
+      '$a4Text  $ansiGray·  Gate ${settings.gateDb.toStringAsFixed(0)}dB  '
+      '·  $accidental$ansiReset',
+      '$ansiCyan[s]$ansiReset ${ansiGray}Settings$ansiReset',
+    );
 
-    buf.write(ansiClearToEndOfScreen);
-    return buf.toString();
+    return frame.build();
   }
 
   static String _noteColor(SmoothedPitch? pitch) {
-    if (pitch == null) return ansiGray;
-    if (!pitch.isLive) return ansiGray;
+    if (pitch == null || !pitch.isLive) return ansiGray;
     final absCents = pitch.cents.abs();
     if (absCents <= pitch.inTuneThresholdCents) return ansiGreen;
     if (absCents <= 12.0) return ansiYellow;
@@ -222,10 +192,4 @@ class TunerUi {
   }
 
   static int _odd(int value) => value.isEven ? value - 1 : value;
-
-  static String _truncate(String text, int maxLen) {
-    if (maxLen <= 1) return '';
-    if (text.length <= maxLen) return text;
-    return '${text.substring(0, maxLen - 1)}…';
-  }
 }

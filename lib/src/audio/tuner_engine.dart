@@ -4,6 +4,8 @@ import 'package:hum/hum.dart';
 import 'package:hum/io.dart';
 import 'package:hum_cpal/hum_cpal.dart';
 
+import '../settings/tuner_settings.dart';
+
 /// Live audio capture and pitch detection engine backed by `hum` + `hum_cpal`.
 ///
 /// Tuned by default for a 6-string electric guitar plugged in via DI:
@@ -127,14 +129,17 @@ class TunerEngine._({
 
   /// Updates the A4 reference pitch in Hz.
   void setA4(double a4) {
-    final clamped = a4.clamp(415.0, 466.0);
+    final clamped = a4.clamp(TunerSettings.minA4, TunerSettings.maxA4);
     if (clamped == _a4) return;
     _a4 = clamped;
   }
 
   /// Updates the noise gate threshold in dBFS.
   Future<void> setGateDb(double gateDb) async {
-    final clamped = gateDb.clamp(-80.0, -15.0);
+    final clamped = gateDb.clamp(
+      TunerSettings.minGateDb,
+      TunerSettings.maxGateDb,
+    );
     if (clamped == _gateDb) return;
     _gateDb = clamped;
     await _applyGraph();
