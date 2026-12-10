@@ -1,10 +1,14 @@
 /// Immutable user-configurable tuner settings.
 ///
 /// Serves as the single source of truth across [TunerEngine], the UI views,
-/// and (in a future step) local config persistence.
+/// and [SettingsStore] persistence.
 class const TunerSettings({
   /// Preferred cpal input device ID, or `null` to prompt / use system default.
   final String? deviceId,
+
+  /// Last-known human-readable name of [deviceId], used as a fallback if the
+  /// OS reassigns a device ID across reconnects.
+  final String? deviceName,
 
   /// Active 0-based hardware input channel index.
   final int channel = 0,
@@ -18,6 +22,9 @@ class const TunerSettings({
   /// Whether accidentals are formatted as sharps (`#`) instead of flats (`b`).
   final bool useSharps = true,
 }) {
+  /// Config JSON schema version.
+  static const int schemaVersion = 1;
+
   /// Default reference concert pitch A4 in Hz.
   static const double defaultA4 = 440.0;
 
@@ -36,38 +43,88 @@ class const TunerSettings({
   /// Highest supported noise gate threshold in dBFS.
   static const double maxGateDb = -15.0;
 
+  /// Decodes settings from a JSON map, falling back to safe defaults and
+  /// clamping out-of-range values.
+  factory fromJson(Map<String, Object?> json) {
+    final rawDeviceId = json['deviceId'];
+    final rawDeviceName = json['deviceName'];
+    final rawChannel = json['channel'];
+    final rawA4 = json['a4'];
+    final rawGateDb = json['gateDb'];
+    final rawUseSharps = json['useSharps'];
+
+    final channel = rawChannel is int && rawChannel >= 0 ? rawChannel : 0;
+    final a4 = rawA4 is num && rawA4.isFinite
+        ? rawA4.toDouble().clamp(minA4, maxA4)
+        : defaultA4;
+    final gateDb = rawGateDb is num && rawGateDb.isFinite
+        ? rawGateDb.toDouble().clamp(minGateDb, maxGateDb)
+        : defaultGateDb;
+
+    return TunerSettings(
+      deviceId: rawDeviceId is String && rawDeviceId.isNotEmpty
+          ? rawDeviceId
+          : null,
+      deviceName: rawDeviceName is String && rawDeviceName.isNotEmpty
+          ? rawDeviceName
+          : null,
+      channel: channel,
+      a4: a4,
+      gateDb: gateDb,
+      useSharps: rawUseSharps is bool ? rawUseSharps : true,
+    );
+  }
+
   /// Whether [a4] is at the standard 440 Hz concert pitch.
   bool get isDefaultA4 => (a4 - defaultA4).abs() < 0.05;
+
+  /// Encodes these settings into a JSON-compatible map.
+  Map<String, Object?> toJson() => {
+    'version': schemaVersion,
+    'deviceId': ?deviceId,
+    'deviceName': ?deviceName,
+    'channel': channel,
+    'a4': a4,
+    'gateDb': gateDb,
+    'useSharps': useSharps,
+  };
 
   /// Returns a copy of these settings with the specified fields updated.
   TunerSettings copyWith({
     String? deviceId,
+    String? deviceName,
     int? channel,
     double? a4,
     double? gateDb,
     bool? useSharps,
-  }) => TunerSettings(
-    deviceId: deviceId ?? this.deviceId,
-    channel: channel ?? this.channel,
-    a4: (a4 ?? this.a4).clamp(minA4, maxA4),
-    gateDb: (gateDb ?? this.gateDb).clamp(minGateDb, maxGateDb),
-    useSharps: useSharps ?? this.useSharps,
-  );
+  }) {
+    final nextChannel = channel ?? this.channel;
+    return TunerSettings(
+      deviceId: deviceId ?? this.deviceId,
+      deviceName: deviceName ?? this.deviceName,
+      channel: nextChannel < 0 ? 0 : nextChannel,
+      a4: (a4 ?? this.a4).clamp(minA4, maxA4),
+      gateDb: (gateDb ?? this.gateDb).clamp(minGateDb, maxGateDb),
+      useSharps: useSharps ?? this.useSharps,
+    );
+  }
 
   @override
   bool operator ==(Object other) =>
       other is TunerSettings &&
       other.deviceId == deviceId &&
+      other.deviceName == deviceName &&
       other.channel == channel &&
       other.a4 == a4 &&
       other.gateDb == gateDb &&
       other.useSharps == useSharps;
 
   @override
-  int get hashCode => Object.hash(deviceId, channel, a4, gateDb, useSharps);
+  int get hashCode =>
+      Object.hash(deviceId, deviceName, channel, a4, gateDb, useSharps);
 
   @override
   String toString() =>
-      'TunerSettings(deviceId: $deviceId, channel: $channel, '
-      'a4: $a4, gateDb: $gateDb, useSharps: $useSharps)';
+      'TunerSettings(deviceId: $deviceId, deviceName: $deviceName, '
+      'channel: $channel, a4: $a4, gateDb: $gateDb, useSharps: $useSharps)';
 }

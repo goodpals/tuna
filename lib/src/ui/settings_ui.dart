@@ -62,14 +62,14 @@ class const SettingsUi() {
     // 2. Settings rows
     final maxDeviceLen = (frame.innerWidth - 34).clamp(12, 36);
     settingRow(
-      item: SettingsItem.device,
+      item: .device,
       label: 'Input Device',
       value: truncateText(state.deviceName, maxDeviceLen),
       hint: state.canSwitchDevice ? '[Enter] change' : '(only device)',
     );
 
     settingRow(
-      item: SettingsItem.channel,
+      item: .channel,
       label: 'Input Channel',
       value: state.channelCount > 1
           ? '◀ ${state.channelLabel} ▶'
@@ -78,20 +78,20 @@ class const SettingsUi() {
     );
 
     settingRow(
-      item: SettingsItem.a4,
+      item: .a4,
       label: 'Reference A4',
       value: '◀ ${settings.a4.toStringAsFixed(0)} Hz ▶',
       hint: settings.isDefaultA4 ? null : '[r] reset',
     );
 
     settingRow(
-      item: SettingsItem.gate,
+      item: .gate,
       label: 'Noise Gate',
       value: '◀ ${settings.gateDb.toStringAsFixed(0)} dB ▶',
     );
 
     settingRow(
-      item: SettingsItem.accidentals,
+      item: .accidentals,
       label: 'Accidentals',
       value: settings.useSharps ? '◀ Sharps (#) ▶' : '◀ Flats (b) ▶',
     );

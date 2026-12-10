@@ -225,6 +225,14 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "1.1.1"
+  nice_json:
+    dependency: "direct main"
+    description:
+      name: nice_json
+      sha256: "1681399d6bd6eeabb9ce1476b66db0f978d8b48a7d3483130a92b20ab3c0f302"
+      url: "https://pub.dev"
+    source: hosted
+    version: "1.2.0"
   node_preamble:
     dependency: transitive
     description:

@@ -5,6 +5,7 @@ export 'src/audio/pitch_smoother.dart';
 export 'src/audio/tuner_engine.dart';
 export 'src/screens/settings_screen.dart';
 export 'src/screens/tuner_screen.dart';
+export 'src/settings/settings_store.dart';
 export 'src/settings/tuner_settings.dart';
 export 'src/tuner_app.dart';
 export 'src/ui/ansi.dart';

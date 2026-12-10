@@ -8,6 +8,7 @@ import 'audio/pitch_smoother.dart';
 import 'audio/tuner_engine.dart';
 import 'screens/settings_screen.dart';
 import 'screens/tuner_screen.dart';
+import 'settings/settings_store.dart';
 import 'settings/tuner_settings.dart';
 import 'ui/device_picker.dart';
 import 'ui/keys.dart';
@@ -19,11 +20,13 @@ import 'ui/tuner_ui.dart';
 enum _SessionExit { quit, switchDevice }
 
 /// Top-level interactive CLI controller coordinating device selection,
-/// [TunerEngine], [TunerSettings], and the [ScreenStack].
+/// [TunerEngine], [TunerSettings] persistence, and the [ScreenStack].
 class TunerApp({
-  final TunerSettings initialSettings = const TunerSettings(),
+  final TunerSettings? initialSettings,
+  SettingsStore? settingsStore,
 }) {
-  late TunerSettings _settings = initialSettings;
+  final SettingsStore _store = settingsStore ?? SettingsStore();
+  TunerSettings _settings = const TunerSettings();
 
   /// Runs the interactive tuner application and returns the process exit code.
   Future<int> run() async {
@@ -32,6 +35,8 @@ class TunerApp({
       stderr.writeln('No audio input devices found.');
       return 1;
     }
+
+    _settings = initialSettings ?? await _store.load();
 
     final terminal = TerminalSession.enter();
     String? startupError;
@@ -45,23 +50,32 @@ class TunerApp({
           devices = TunerEngine.probeInputDevices();
         }
 
-        final picked = await pickInputDevice(
-          devices,
-          input: terminal.input,
-          initialDeviceId: activeDevice?.id ?? _settings.deviceId,
-          terminalWidth: terminal.columns(),
-        );
+        final CpalDeviceInfo? savedMatch = isSwitching
+            ? null
+            : _findSavedDevice(devices, _settings);
+
+        final CpalDeviceInfo? picked =
+            savedMatch ??
+            await pickInputDevice(
+              devices,
+              input: terminal.input,
+              initialDeviceId: activeDevice?.id ?? _settings.deviceId,
+              terminalWidth: terminal.columns(),
+            );
 
         if (picked == null) {
           if (!isSwitching) break;
           // Cancelled device switch — resume previous device.
         } else {
-          final deviceChanged = activeDevice?.id != picked.id;
+          final deviceChanged =
+              activeDevice != null && activeDevice.id != picked.id;
           activeDevice = picked;
-          _settings = _settings.copyWith(
+          final nextSettings = _settings.copyWith(
             deviceId: picked.id,
+            deviceName: picked.name,
             channel: deviceChanged ? 0 : _settings.channel,
           );
+          await _updateSettings(nextSettings);
         }
 
         final device = activeDevice;
@@ -82,7 +96,9 @@ class TunerApp({
 
         final _SessionExit result;
         try {
-          _settings = _settings.copyWith(channel: engine.channel);
+          if (engine.channel != _settings.channel) {
+            await _updateSettings(_settings.copyWith(channel: engine.channel));
+          }
           result = await _runSession(
             terminal: terminal,
             engine: engine,
@@ -92,7 +108,7 @@ class TunerApp({
           await engine.dispose();
         }
 
-        if (result == _SessionExit.quit) {
+        if (result == .quit) {
           break;
         }
       }
@@ -104,6 +120,33 @@ class TunerApp({
       stderr.writeln(startupError);
     }
     return exitCode;
+  }
+
+  Future<void> _updateSettings(TunerSettings next) async {
+    if (next == _settings) return;
+    _settings = next;
+    try {
+      await _store.save(next);
+    } catch (_) {
+      // Never crash the tuner if the config directory is unwritable.
+    }
+  }
+
+  static CpalDeviceInfo? _findSavedDevice(
+    List<CpalDeviceInfo> devices,
+    TunerSettings settings,
+  ) {
+    if (settings.deviceId case final id?) {
+      for (final d in devices) {
+        if (d.id == id) return d;
+      }
+    }
+    if (settings.deviceName case final name?) {
+      for (final d in devices) {
+        if (d.name == name) return d;
+      }
+    }
+    return null;
   }
 
   Future<_SessionExit> _runSession({
@@ -145,22 +188,24 @@ class TunerApp({
             (engine.channel + delta + engine.channelCount) %
             engine.channelCount;
         await engine.setChannel(next);
-        _settings = _settings.copyWith(channel: engine.channel);
+        await _updateSettings(_settings.copyWith(channel: engine.channel));
       },
-      onAdjustA4: (delta) {
+      onAdjustA4: (delta) async {
         engine.setA4(engine.a4 + delta);
-        _settings = _settings.copyWith(a4: engine.a4);
+        await _updateSettings(_settings.copyWith(a4: engine.a4));
       },
-      onResetA4: () {
+      onResetA4: () async {
         engine.setA4(TunerSettings.defaultA4);
-        _settings = _settings.copyWith(a4: engine.a4);
+        await _updateSettings(_settings.copyWith(a4: engine.a4));
       },
       onAdjustGate: (deltaDb) async {
         await engine.setGateDb(engine.gateDb + deltaDb);
-        _settings = _settings.copyWith(gateDb: engine.gateDb);
+        await _updateSettings(_settings.copyWith(gateDb: engine.gateDb));
       },
-      onToggleAccidentals: () {
-        _settings = _settings.copyWith(useSharps: !_settings.useSharps);
+      onToggleAccidentals: () async {
+        await _updateSettings(
+          _settings.copyWith(useSharps: !_settings.useSharps),
+        );
       },
       onSwitchDevice: () => finish(.switchDevice),
       onBack: stack.pop,
@@ -204,7 +249,7 @@ class TunerApp({
 
     final inputSub = terminal.input.listen(handleInput);
     final sigintSub = ProcessSignal.sigint.watch().listen(
-      (_) => finish(_SessionExit.quit),
+      (_) => finish(.quit),
     );
     final sigwinchSub = ProcessSignal.sigwinch.watch().listen((_) => render());
     final renderTimer = Timer.periodic(

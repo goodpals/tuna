@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:hum/hum.dart';
 import 'package:test/test.dart';
 import 'package:tuna/tuna.dart';
@@ -100,6 +102,77 @@ void main() {
       expect(clamped.gateDb, TunerSettings.minGateDb);
       expect(clamped.isDefaultA4, isFalse);
     });
+
+    test('round-trips through JSON and clamps invalid values', () {
+      const original = TunerSettings(
+        deviceId: 'coreaudio:scarlett',
+        deviceName: 'Scarlett 2i2 4th Gen',
+        channel: 2,
+        a4: 432.0,
+        gateDb: -49.0,
+        useSharps: false,
+      );
+
+      final decoded = TunerSettings.fromJson(original.toJson());
+      expect(decoded, original);
+
+      final sanitized = TunerSettings.fromJson({
+        'deviceId': '',
+        'channel': -3,
+        'a4': 999.0,
+        'gateDb': -999.0,
+        'useSharps': 'not-a-bool',
+      });
+      expect(sanitized.deviceId, isNull);
+      expect(sanitized.channel, 0);
+      expect(sanitized.a4, TunerSettings.maxA4);
+      expect(sanitized.gateDb, TunerSettings.minGateDb);
+      expect(sanitized.useSharps, isTrue);
+    });
+  });
+
+  group('SettingsStore', () {
+    test('resolves XDG_CONFIG_HOME and HOME paths cleanly', () {
+      final xdg = SettingsStore.defaultConfigFile(
+        environment: {'XDG_CONFIG_HOME': '/custom/cfg', 'HOME': '/users/alex'},
+        isWindows: false,
+      );
+      expect(xdg.path, '/custom/cfg/tuna/config.json');
+
+      final home = SettingsStore.defaultConfigFile(
+        environment: {'HOME': '/users/alex'},
+        isWindows: false,
+      );
+      expect(home.path, '/users/alex/.config/tuna/config.json');
+    });
+
+    test('saves, loads, and falls back gracefully on missing/corrupt files', () async {
+      final tempDir = await Directory.systemTemp.createTemp('tuna_test_');
+      addTearDown(() => tempDir.delete(recursive: true));
+
+      final configFile = File('${tempDir.path}/tuna/config.json');
+      final store = SettingsStore(file: configFile);
+
+      // Missing file -> defaults.
+      expect(await store.load(), const TunerSettings());
+
+      // Save & reload round-trip.
+      const saved = TunerSettings(
+        deviceId: 'scarlett-id',
+        deviceName: 'Scarlett 2i2 4th Gen',
+        channel: 1,
+        a4: 442.0,
+        gateDb: -52.0,
+        useSharps: false,
+      );
+      await store.save(saved);
+      expect(await configFile.exists(), isTrue);
+      expect(await store.load(), saved);
+
+      // Corrupt JSON -> defaults without throwing.
+      await configFile.writeAsString('{ not valid json');
+      expect(await store.load(), const TunerSettings());
+    });
   });
 
   group('parseKey', () {
@@ -172,7 +245,7 @@ void main() {
         canSwitchDevice: true,
         channelCount: 4,
         settings: TunerSettings(),
-        selected: SettingsItem.device,
+        selected: .device,
         meter: MeterReading([ChannelLevel(peak: 0.0005, rms: 0.0002)]),
       );
 
@@ -190,7 +263,7 @@ void main() {
         canSwitchDevice: true,
         channelCount: 4,
         settings: TunerSettings(channel: 1, a4: 442.0, useSharps: false),
-        selected: SettingsItem.a4,
+        selected: .a4,
         meter: MeterReading([ChannelLevel(peak: 0.25, rms: 0.1)]),
       );
 
@@ -233,10 +306,10 @@ void main() {
           selected: selected,
           meter: null,
         ),
-        onAdjustChannel: (_) async {},
+        onAdjustChannel: (_) {},
         onAdjustA4: (delta) => a4 += delta,
         onResetA4: () => a4 = 440.0,
-        onAdjustGate: (_) async {},
+        onAdjustGate: (_) {},
         onToggleAccidentals: () {},
         onSwitchDevice: () {},
         onBack: () {

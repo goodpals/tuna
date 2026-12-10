@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import '../ui/keys.dart';
 import '../ui/screen.dart';
 import '../ui/settings_ui.dart';
@@ -7,11 +9,11 @@ import '../ui/settings_ui.dart';
 class SettingsScreen({
   required final SettingsViewState Function(SettingsItem selected) buildState,
   required final bool canSwitchDevice,
-  required final Future<void> Function(int delta) onAdjustChannel,
-  required final void Function(double delta) onAdjustA4,
-  required final void Function() onResetA4,
-  required final Future<void> Function(double deltaDb) onAdjustGate,
-  required final void Function() onToggleAccidentals,
+  required final FutureOr<void> Function(int delta) onAdjustChannel,
+  required final FutureOr<void> Function(double delta) onAdjustA4,
+  required final FutureOr<void> Function() onResetA4,
+  required final FutureOr<void> Function(double deltaDb) onAdjustGate,
+  required final FutureOr<void> Function() onToggleAccidentals,
   required final void Function() onSwitchDevice,
   required final void Function() onBack,
   required final void Function() onQuit,
@@ -40,17 +42,17 @@ class SettingsScreen({
       case ArrowDownKey() || CharKey(char: 'j' || 'J'):
         _selected = items[(_selected.index + 1) % items.length];
       case ArrowLeftKey() || CharKey(char: 'h' || 'H' || '-'):
-        if (_selected != SettingsItem.device) {
+        if (_selected != .device) {
           await _adjust(-1);
         }
       case ArrowRightKey() || CharKey(char: 'l' || 'L' || '+' || '='):
-        if (_selected != SettingsItem.device) {
+        if (_selected != .device) {
           await _adjust(1);
         }
       case EnterKey() || SpaceKey():
         await _adjust(1);
-      case CharKey(char: 'r' || 'R') when _selected == SettingsItem.a4:
-        onResetA4();
+      case CharKey(char: 'r' || 'R') when _selected == .a4:
+        await onResetA4();
       default:
         break;
     }
@@ -63,11 +65,11 @@ class SettingsScreen({
       case .channel:
         await onAdjustChannel(delta);
       case .a4:
-        onAdjustA4(delta.toDouble());
+        await onAdjustA4(delta.toDouble());
       case .gate:
         await onAdjustGate(delta * 3.0);
       case .accidentals:
-        onToggleAccidentals();
+        await onToggleAccidentals();
     }
   }
 }
