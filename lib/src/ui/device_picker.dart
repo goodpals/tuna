@@ -16,12 +16,18 @@ import 'ansi.dart';
 Future<CpalDeviceInfo?> pickInputDevice(
   List<CpalDeviceInfo> devices, {
   required Stream<List<int>> input,
+  String? initialDeviceId,
 }) async {
   if (devices.isEmpty) return null;
   if (devices.length == 1) return devices.first;
 
-  // Start highlighted on the system default input device, if present.
-  int selected = devices.indexWhere((d) => d.isDefaultInput);
+  // Start highlighted on the requested device, or fall back to system default.
+  int selected = initialDeviceId != null
+      ? devices.indexWhere((d) => d.id == initialDeviceId)
+      : -1;
+  if (selected < 0) {
+    selected = devices.indexWhere((d) => d.isDefaultInput);
+  }
   if (selected < 0) selected = 0;
 
   void render() {

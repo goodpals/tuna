@@ -3,6 +3,7 @@ import 'package:hum/hum.dart';
 import '../audio/pitch_smoother.dart';
 import 'ansi.dart';
 import 'big_note.dart';
+import 'level_meter.dart';
 
 /// Snapshot of everything needed to render one frame of the tuner UI.
 class const TunerViewState({
@@ -102,7 +103,7 @@ class TunerUi {
     // 6. Input Level Meter + Clarity
     final clarityPct =
         ((pitch?.clarity ?? state.rawClarity) * 100).round().clamp(0, 100);
-    final meterBar = _formatLevelMeter(
+    final meterBar = formatLevelMeter(
       state.meter?.mono,
       barWidth: (innerWidth - 32).clamp(16, 36),
     );
@@ -117,17 +118,20 @@ class TunerUi {
 
     line(' $ansiGray└${'─' * (width - 2)}┘$ansiReset');
 
-    // 7. Footer with live controls & settings
+    // 7. Footer: passive status on the left, Settings action on the right
     final accidental = state.useSharps ? '#' : 'b';
-    final chHint = state.channelCount > 1
-        ? '  $ansiCyan[c]$ansiReset ${state.channelLabel}'
-        : '';
-    line(
-      ' $ansiGray$ansiCyan[a/A]$ansiReset A4 ${state.a4.toStringAsFixed(0)}Hz'
-      '  $ansiCyan[g/G]$ansiReset Gate ${state.gateDb.toStringAsFixed(0)}dB'
-      '  $ansiCyan[b]$ansiReset $accidental'
-      '$chHint',
-    );
+    final a4IsDefault = (state.a4 - 440.0).abs() < 0.05;
+    final a4Text = a4IsDefault
+        ? '${ansiGray}A4 ${state.a4.toStringAsFixed(0)}Hz$ansiReset'
+        : '${ansiYellow}A4 ${state.a4.toStringAsFixed(0)}Hz$ansiReset';
+    final footerLeft =
+        '$a4Text  $ansiGray·  Gate ${state.gateDb.toStringAsFixed(0)}dB  '
+        '·  $accidental$ansiReset';
+    final footerRight = '$ansiCyan[s]$ansiReset ${ansiGray}Settings$ansiReset';
+    final footerGap = (width - 2) -
+        visibleLength(footerLeft) -
+        visibleLength(footerRight);
+    line(' $footerLeft${' ' * (footerGap > 1 ? footerGap : 1)}$footerRight');
 
     buf.write(ansiClearToEndOfScreen);
     return buf.toString();
@@ -215,39 +219,6 @@ class TunerUi {
     place(gaugeWidth - 3, '+50');
 
     return '$ansiGray${buf.join()}$ansiReset';
-  }
-
-  static String _formatLevelMeter(
-    ChannelLevel? level, {
-    required int barWidth,
-  }) {
-    const minDb = -60.0;
-    final db = level?.peakDb ?? -120.0;
-    final normalized = ((db - minDb) / -minDb).clamp(0.0, 1.0);
-    final filled = (normalized * barWidth).round();
-
-    final bar = StringBuffer();
-    for (int i = 0; i < barWidth; i++) {
-      if (i < filled) {
-        final frac = i / barWidth;
-        final color = frac > 0.88
-            ? ansiRed
-            : frac > 0.70
-            ? ansiYellow
-            : ansiGreen;
-        bar.write('$color|$ansiReset');
-      } else {
-        bar.write('$ansiGray·$ansiReset');
-      }
-    }
-
-    final dbLabel = db <= -65.0
-        ? '  -∞ dB'
-        : '${db.toStringAsFixed(1).padLeft(5)} dB';
-    final clipTag = (level?.clipped ?? false)
-        ? ' $ansiRed${ansiBold}CLIP$ansiReset'
-        : '';
-    return '${ansiGray}IN$ansiReset $bar $dbLabel$clipTag';
   }
 
   static int _odd(int value) => value.isEven ? value - 1 : value;

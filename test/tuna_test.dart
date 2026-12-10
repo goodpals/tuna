@@ -132,6 +132,52 @@ void main() {
       expect(pitchedFrame, contains('82.41 Hz'));
       expect(pitchedFrame, contains('IN TUNE'));
       expect(pitchedFrame, contains('Ch 2/2'));
+      expect(pitchedFrame, contains('Settings'));
+    });
+  });
+
+  group('SettingsUi', () {
+    test('renders settings rows and gate open/gated status', () {
+      final ui = SettingsUi();
+      const gatedState = SettingsViewState(
+        deviceName: 'Scarlett 2i2 4th Gen',
+        sampleRate: 48000,
+        canSwitchDevice: true,
+        channel: 0,
+        channelCount: 4,
+        a4: 440.0,
+        gateDb: -55.0,
+        useSharps: true,
+        selected: SettingsItem.device,
+        meter: MeterReading([ChannelLevel(peak: 0.0005, rms: 0.0002)]),
+      );
+
+      final gatedFrame = ui.render(gatedState);
+      expect(gatedFrame, contains('Settings'));
+      expect(gatedFrame, contains('Scarlett 2i2 4th Gen'));
+      expect(gatedFrame, contains('Ch 1 / 4'));
+      expect(gatedFrame, contains('440 Hz'));
+      expect(gatedFrame, contains('-55 dB'));
+      expect(gatedFrame, contains('GATED'));
+
+      const openState = SettingsViewState(
+        deviceName: 'Scarlett 2i2 4th Gen',
+        sampleRate: 48000,
+        canSwitchDevice: true,
+        channel: 1,
+        channelCount: 4,
+        a4: 442.0,
+        gateDb: -55.0,
+        useSharps: false,
+        selected: SettingsItem.a4,
+        meter: MeterReading([ChannelLevel(peak: 0.25, rms: 0.1)]),
+      );
+
+      final openFrame = ui.render(openState);
+      expect(openFrame, contains('442 Hz'));
+      expect(openFrame, contains('[r] reset'));
+      expect(openFrame, contains('Flats (b)'));
+      expect(openFrame, contains('OPEN'));
     });
   });
 }
