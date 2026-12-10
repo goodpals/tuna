@@ -1,5 +1,5 @@
 import 'dart:async';
-import 'dart:io' show stdin, stdout;
+import 'dart:io' show StdinException, stdin, stdout;
 
 import 'ansi.dart';
 
@@ -31,9 +31,25 @@ class TerminalSession._({
   int columns({int fallback = 72}) =>
       stdout.hasTerminal ? stdout.terminalColumns : fallback;
 
+  /// Whether both `stdin` and `stdout` are attached to an interactive TTY
+  /// that supports raw terminal mode.
+  static bool get isInteractive {
+    if (!stdin.hasTerminal || !stdout.hasTerminal) return false;
+    try {
+      stdin.lineMode;
+      return true;
+    } on StdinException {
+      return false;
+    }
+  }
+
   /// Enters raw mode, switches to the alternate screen buffer, and hides the
   /// cursor.
   static TerminalSession enter() {
+    if (!isInteractive) {
+      throw StateError('tuna requires an interactive terminal (TTY).');
+    }
+
     final oldLineMode = stdin.lineMode;
     final oldEchoMode = stdin.echoMode;
     stdin.lineMode = false;

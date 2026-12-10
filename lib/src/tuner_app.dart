@@ -30,6 +30,11 @@ class TunerApp({
 
   /// Runs the interactive tuner application and returns the process exit code.
   Future<int> run() async {
+    if (!TerminalSession.isInteractive) {
+      stderr.writeln('tuna requires an interactive terminal (TTY).');
+      return 1;
+    }
+
     List<CpalDeviceInfo> devices = TunerEngine.probeInputDevices();
     if (devices.isEmpty) {
       stderr.writeln('No audio input devices found.');
