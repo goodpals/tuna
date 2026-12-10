@@ -57,7 +57,9 @@ Future<CpalDeviceInfo?> pickInputDevice(
           ' $ansiCyan$ansiBold▸ ${i + 1}. ${d.name}$ansiReset$defaultTag $meta',
         );
       } else {
-        frame.boxLine('   $ansiGray${i + 1}.$ansiReset ${d.name}$defaultTag $meta');
+        frame.boxLine(
+          '   $ansiGray${i + 1}.$ansiReset ${d.name}$defaultTag $meta',
+        );
       }
     }
 

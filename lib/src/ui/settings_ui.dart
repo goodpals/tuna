@@ -35,7 +35,7 @@ class const SettingsUi() {
     final frame = Frame(terminalWidth: terminalWidth);
     final settings = state.settings;
 
-    // 1. Header
+    // Header
     frame.splitLine(
       '$ansiBold$ansiCyan♫ TUNA$ansiReset  $ansiGray─  Settings$ansiReset',
       '$ansiGray[Esc] Back   [q] Quit$ansiReset',
@@ -59,7 +59,7 @@ class const SettingsUi() {
       frame.boxLine(' $prefix $labelStr $valueStr$hintStr');
     }
 
-    // 2. Settings rows
+    // Settings rows
     final maxDeviceLen = (frame.innerWidth - 34).clamp(12, 36);
     settingRow(
       item: .device,
@@ -98,7 +98,7 @@ class const SettingsUi() {
 
     frame.boxLine();
 
-    // 3. Divider + live input meter so Channel and Gate can be dialed in live
+    // Divider + live input meter so Channel and Gate can be dialed in live
     frame.divider();
     final mono = state.meter?.mono;
     final gateOpen = mono != null && mono.rmsDb >= settings.gateDb;
@@ -113,7 +113,7 @@ class const SettingsUi() {
 
     frame.bottomBorder();
 
-    // 4. Footer
+    // Footer
     frame.line(
       ' $ansiGray$ansiCyan[↑/↓]$ansiReset Move  '
       '$ansiCyan[←/→]$ansiReset Adjust  '

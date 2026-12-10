@@ -41,8 +41,7 @@ class Frame({
   }
 
   /// Appends a centered line framed inside `│ ... │`.
-  void boxCentered(String content) =>
-      boxLine(centerAnsi(content, innerWidth));
+  void boxCentered(String content) => boxLine(centerAnsi(content, innerWidth));
 
   /// Finalizes the frame, clearing any leftover rows below it.
   String build() {

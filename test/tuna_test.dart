@@ -146,33 +146,36 @@ void main() {
       expect(home.path, '/users/alex/.config/tuna/config.json');
     });
 
-    test('saves, loads, and falls back gracefully on missing/corrupt files', () async {
-      final tempDir = await Directory.systemTemp.createTemp('tuna_test_');
-      addTearDown(() => tempDir.delete(recursive: true));
+    test(
+      'saves, loads, and falls back gracefully on missing/corrupt files',
+      () async {
+        final tempDir = await Directory.systemTemp.createTemp('tuna_test_');
+        addTearDown(() => tempDir.delete(recursive: true));
 
-      final configFile = File('${tempDir.path}/tuna/config.json');
-      final store = SettingsStore(file: configFile);
+        final configFile = File('${tempDir.path}/tuna/config.json');
+        final store = SettingsStore(file: configFile);
 
-      // Missing file -> defaults.
-      expect(await store.load(), const TunerSettings());
+        // Missing file -> defaults.
+        expect(await store.load(), const TunerSettings());
 
-      // Save & reload round-trip.
-      const saved = TunerSettings(
-        deviceId: 'scarlett-id',
-        deviceName: 'Scarlett 2i2 4th Gen',
-        channel: 1,
-        a4: 442.0,
-        gateDb: -52.0,
-        useSharps: false,
-      );
-      await store.save(saved);
-      expect(await configFile.exists(), isTrue);
-      expect(await store.load(), saved);
+        // Save & reload round-trip.
+        const saved = TunerSettings(
+          deviceId: 'scarlett-id',
+          deviceName: 'Scarlett 2i2 4th Gen',
+          channel: 1,
+          a4: 442.0,
+          gateDb: -52.0,
+          useSharps: false,
+        );
+        await store.save(saved);
+        expect(await configFile.exists(), isTrue);
+        expect(await store.load(), saved);
 
-      // Corrupt JSON -> defaults without throwing.
-      await configFile.writeAsString('{ not valid json');
-      expect(await store.load(), const TunerSettings());
-    });
+        // Corrupt JSON -> defaults without throwing.
+        await configFile.writeAsString('{ not valid json');
+        expect(await store.load(), const TunerSettings());
+      },
+    );
   });
 
   group('parseKey', () {

@@ -30,17 +30,17 @@ class const TunerUi() {
     final pitch = state.pitch;
     final settings = state.settings;
 
-    // 1. Header
+    // Header
     final deviceLabel = truncateText(state.deviceName, frame.width - 34);
     final chInfo = state.channelCount > 1 ? ' · ${state.channelLabel}' : '';
     frame.splitLine(
       '$ansiBold$ansiCyan♫ TUNA$ansiReset  $ansiGray$deviceLabel$chInfo '
-      '(${state.sampleRate} Hz)$ansiReset',
+          '(${state.sampleRate} Hz)$ansiReset',
       '$ansiGray[q] Quit$ansiReset',
     );
     frame.topBorder();
 
-    // 2. Big Note Readout
+    // Big Note Readout
     frame.boxLine();
     final noteText = pitch != null
         ? midiToNote(pitch.note.midi, useSharps: settings.useSharps)
@@ -51,7 +51,7 @@ class const TunerUi() {
     }
     frame.boxLine();
 
-    // 3. Status / Frequency / Cents line
+    // Status / Frequency / Cents line
     if (pitch != null) {
       final sign = pitch.cents >= 0 ? '+' : '';
       final centsStr = '$sign${pitch.cents.toStringAsFixed(1)} c';
@@ -67,17 +67,18 @@ class const TunerUi() {
     }
     frame.boxLine();
 
-    // 4. Cents Needle Gauge (-50c .. +50c)
+    // Cents Needle Gauge (-50c .. +50c)
     final gaugeWidth = _odd(frame.innerWidth - 10);
     frame.boxCentered(_buildGaugePointerRow(pitch, gaugeWidth));
     frame.boxCentered(_buildGaugeTrackRow(pitch, gaugeWidth));
     frame.boxCentered(_buildGaugeLabelsRow(gaugeWidth));
     frame.boxLine();
 
-    // 5. Input Level Meter + Clarity
+    // Input Level Meter + Clarity
     frame.divider();
-    final clarityPct =
-        ((pitch?.clarity ?? state.rawClarity) * 100).round().clamp(0, 100);
+    final clarityPct = ((pitch?.clarity ?? state.rawClarity) * 100)
+        .round()
+        .clamp(0, 100);
     final meterBar = formatLevelMeter(
       state.meter?.mono,
       barWidth: (frame.innerWidth - 32).clamp(16, 36),
@@ -94,14 +95,14 @@ class const TunerUi() {
 
     frame.bottomBorder();
 
-    // 6. Footer: passive status on the left, Settings action on the right
+    // Footer: passive status on the left, Settings action on the right
     final accidental = settings.useSharps ? '#' : 'b';
     final a4Text = settings.isDefaultA4
         ? '${ansiGray}A4 ${settings.a4.toStringAsFixed(0)}Hz$ansiReset'
         : '${ansiYellow}A4 ${settings.a4.toStringAsFixed(0)}Hz$ansiReset';
     frame.splitLine(
       '$a4Text  $ansiGray·  Gate ${settings.gateDb.toStringAsFixed(0)}dB  '
-      '·  $accidental$ansiReset',
+          '·  $accidental$ansiReset',
       '$ansiCyan[s]$ansiReset ${ansiGray}Settings$ansiReset',
     );
 
@@ -130,9 +131,10 @@ class const TunerUi() {
     }
 
     final clamped = pitch.cents.clamp(-50.0, 50.0);
-    final pos = ((clamped + 50.0) / 100.0 * (gaugeWidth - 1))
-        .round()
-        .clamp(0, gaugeWidth - 1);
+    final pos = ((clamped + 50.0) / 100.0 * (gaugeWidth - 1)).round().clamp(
+      0,
+      gaugeWidth - 1,
+    );
     final color = _noteColor(pitch);
     final left = ' ' * pos;
     final right = ' ' * (gaugeWidth - 1 - pos);
@@ -146,8 +148,8 @@ class const TunerUi() {
     final needlePos = pitch == null
         ? -1
         : ((pitch.cents.clamp(-50.0, 50.0) + 50.0) / 100.0 * (gaugeWidth - 1))
-            .round()
-            .clamp(0, gaugeWidth - 1);
+              .round()
+              .clamp(0, gaugeWidth - 1);
     final needleColor = _noteColor(pitch);
 
     final buf = StringBuffer();
