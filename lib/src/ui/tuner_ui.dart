@@ -20,6 +20,18 @@ class const TunerViewState({
 }) {
   /// Formatted channel label (e.g. `'Ch 1/4'`).
   String get channelLabel => 'Ch ${settings.channel + 1}/$channelCount';
+
+  /// Optional header channel suffix when the device exposes multiple channels.
+  String get channelSuffix => channelCount > 1 ? ' · $channelLabel' : '';
+
+  /// Display note name for the current pitch, or `'--'` when idle.
+  String get noteText => pitch != null
+      ? midiToNote(pitch!.note.midi, useSharps: settings.useSharps)
+      : '--';
+
+  /// Pitch detection clarity as a `0..100` integer percentage.
+  int get clarityPercent =>
+      ((pitch?.clarity ?? rawClarity) * 100).round().clamp(0, 100);
 }
 
 /// Renders the chromatic tuner TUI into an ANSI string buffer.
@@ -27,64 +39,68 @@ class const TunerUi() {
   /// Formats a complete frame ready to write directly to `stdout`.
   String render(TunerViewState state, {int terminalWidth = 72}) {
     final frame = Frame(terminalWidth: terminalWidth);
-    final pitch = state.pitch;
-    final settings = state.settings;
+    _renderHeader(frame, state);
+    frame.topBorder();
+    _renderNote(frame, state);
+    _renderStatus(frame, state);
+    _renderGauge(frame, state);
+    frame.divider();
+    _renderMeter(frame, state);
+    frame.bottomBorder();
+    _renderFooter(frame, state);
+    return frame.build();
+  }
 
-    // Header
+  static void _renderHeader(Frame frame, TunerViewState state) {
     final deviceLabel = truncateText(state.deviceName, frame.width - 34);
-    final chInfo = state.channelCount > 1 ? ' · ${state.channelLabel}' : '';
     frame.splitLine(
-      '$ansiBold$ansiCyan♫ TUNA$ansiReset  $ansiGray$deviceLabel$chInfo '
-          '(${state.sampleRate} Hz)$ansiReset',
+      '$ansiBold$ansiCyan♫ TUNA$ansiReset  $ansiGray$deviceLabel'
+          '${state.channelSuffix} (${state.sampleRate} Hz)$ansiReset',
       '$ansiGray[q] Quit$ansiReset',
     );
-    frame.topBorder();
+  }
 
-    // Big Note Readout
+  static void _renderNote(Frame frame, TunerViewState state) {
+    final noteColor = _noteColor(state.pitch);
     frame.boxLine();
-    final noteText = pitch != null
-        ? midiToNote(pitch.note.midi, useSharps: settings.useSharps)
-        : '--';
-    final noteColor = _noteColor(pitch);
-    for (final row in renderBigNote(noteText)) {
+    for (final row in renderBigNote(state.noteText)) {
       frame.boxCentered('$noteColor$ansiBold$row$ansiReset');
     }
     frame.boxLine();
+  }
 
-    // Status / Frequency / Cents line
+  static void _renderStatus(Frame frame, TunerViewState state) {
+    final pitch = state.pitch;
     if (pitch != null) {
-      final sign = pitch.cents >= 0 ? '+' : '';
-      final centsStr = '$sign${pitch.cents.toStringAsFixed(1)} c';
-      final freqStr = '${pitch.frequency.toStringAsFixed(2)} Hz';
-      final badge = _tuningBadge(pitch);
+      final noteColor = _noteColor(pitch);
       final heldTag = pitch.isLive ? '' : ' $ansiGray(held)$ansiReset';
       frame.boxCentered(
-        '$ansiWhite$freqStr$ansiReset   $noteColor$ansiBold$centsStr$ansiReset   '
-        '$badge$heldTag',
+        '$ansiWhite${pitch.frequencyLabel}$ansiReset   '
+        '$noteColor$ansiBold${pitch.centsLabel}$ansiReset   '
+        '${_tuningBadge(pitch)}$heldTag',
       );
     } else {
       frame.boxCentered('${ansiGray}Play a note to tune...$ansiReset');
     }
     frame.boxLine();
+  }
 
-    // Cents Needle Gauge (-50c .. +50c)
+  static void _renderGauge(Frame frame, TunerViewState state) {
     final gaugeWidth = _odd(frame.innerWidth - 10);
-    frame.boxCentered(_buildGaugePointerRow(pitch, gaugeWidth));
-    frame.boxCentered(_buildGaugeTrackRow(pitch, gaugeWidth));
+    frame.boxCentered(_buildGaugePointerRow(state.pitch, gaugeWidth));
+    frame.boxCentered(_buildGaugeTrackRow(state.pitch, gaugeWidth));
     frame.boxCentered(_buildGaugeLabelsRow(gaugeWidth));
     frame.boxLine();
+  }
 
-    // Input Level Meter + Clarity
-    frame.divider();
-    final clarityPct = ((pitch?.clarity ?? state.rawClarity) * 100)
-        .round()
-        .clamp(0, 100);
+  static void _renderMeter(Frame frame, TunerViewState state) {
     final meterBar = formatLevelMeter(
       state.meter?.mono,
       barWidth: (frame.innerWidth - 32).clamp(16, 36),
     );
     final clarityLabel =
-        '$ansiGray Clarity$ansiReset ${clarityPct.toString().padLeft(3)}%';
+        '$ansiGray Clarity$ansiReset '
+        '${state.clarityPercent.toString().padLeft(3)}%';
     frame.boxLine('$meterBar  $clarityLabel');
 
     if (state.errorMessage case final err?) {
@@ -92,21 +108,16 @@ class const TunerUi() {
         '$ansiRed$ansiBold! ${truncateText(err, frame.innerWidth - 2)}$ansiReset',
       );
     }
+  }
 
-    frame.bottomBorder();
-
-    // Footer: passive status on the left, Settings action on the right
-    final accidental = settings.useSharps ? '#' : 'b';
-    final a4Text = settings.isDefaultA4
-        ? '${ansiGray}A4 ${settings.a4.toStringAsFixed(0)}Hz$ansiReset'
-        : '${ansiYellow}A4 ${settings.a4.toStringAsFixed(0)}Hz$ansiReset';
+  static void _renderFooter(Frame frame, TunerViewState state) {
+    final settings = state.settings;
+    final a4Color = settings.isDefaultA4 ? ansiGray : ansiYellow;
     frame.splitLine(
-      '$a4Text  $ansiGray·  Gate ${settings.gateDb.toStringAsFixed(0)}dB  '
-          '·  $accidental$ansiReset',
+      '${a4Color}A4 ${settings.a4Label}$ansiReset  $ansiGray·  '
+          'Gate ${settings.gateLabel}  ·  ${settings.accidentalSymbol}$ansiReset',
       '$ansiCyan[s]$ansiReset ${ansiGray}Settings$ansiReset',
     );
-
-    return frame.build();
   }
 
   static String _noteColor(SmoothedPitch? pitch) {
@@ -124,32 +135,30 @@ class const TunerUi() {
     return '$ansiYellow▲ SHARP$ansiReset';
   }
 
+  static int _needleIndex(SmoothedPitch pitch, int gaugeWidth) {
+    final clamped = pitch.cents.clamp(-50.0, 50.0);
+    return ((clamped + 50.0) / 100.0 * (gaugeWidth - 1)).round().clamp(
+      0,
+      gaugeWidth - 1,
+    );
+  }
+
   static String _buildGaugePointerRow(SmoothedPitch? pitch, int gaugeWidth) {
     final center = gaugeWidth ~/ 2;
     if (pitch == null) {
       return '${' ' * center}$ansiGray▽$ansiReset${' ' * center}';
     }
 
-    final clamped = pitch.cents.clamp(-50.0, 50.0);
-    final pos = ((clamped + 50.0) / 100.0 * (gaugeWidth - 1)).round().clamp(
-      0,
-      gaugeWidth - 1,
-    );
+    final pos = _needleIndex(pitch, gaugeWidth);
     final color = _noteColor(pitch);
-    final left = ' ' * pos;
-    final right = ' ' * (gaugeWidth - 1 - pos);
-    return '$left$color$ansiBold▼$ansiReset$right';
+    return '${' ' * pos}$color$ansiBold▼$ansiReset${' ' * (gaugeWidth - 1 - pos)}';
   }
 
   static String _buildGaugeTrackRow(SmoothedPitch? pitch, int gaugeWidth) {
     final center = gaugeWidth ~/ 2;
     final quarter = gaugeWidth ~/ 4;
     final inTune = pitch != null && pitch.isLive && pitch.isInTune;
-    final needlePos = pitch == null
-        ? -1
-        : ((pitch.cents.clamp(-50.0, 50.0) + 50.0) / 100.0 * (gaugeWidth - 1))
-              .round()
-              .clamp(0, gaugeWidth - 1);
+    final needlePos = pitch == null ? -1 : _needleIndex(pitch, gaugeWidth);
     final needleColor = _noteColor(pitch);
 
     final buf = StringBuffer();

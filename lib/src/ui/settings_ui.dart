@@ -80,14 +80,14 @@ class const SettingsUi() {
     settingRow(
       item: .a4,
       label: 'Reference A4',
-      value: '◀ ${settings.a4.toStringAsFixed(0)} Hz ▶',
+      value: '◀ ${settings.a4Label} ▶',
       hint: settings.isDefaultA4 ? null : '[r] reset',
     );
 
     settingRow(
       item: .gate,
       label: 'Noise Gate',
-      value: '◀ ${settings.gateDb.toStringAsFixed(0)} dB ▶',
+      value: '◀ ${settings.gateLabel} ▶',
     );
 
     settingRow(

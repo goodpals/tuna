@@ -11,6 +11,13 @@ class const SmoothedPitch({
 }) {
   /// Whether the detected pitch is within the in-tune tolerance window.
   bool get isInTune => cents.abs() <= inTuneThresholdCents;
+
+  /// Formatted fundamental frequency (e.g. `'82.41 Hz'`).
+  String get frequencyLabel => '${frequency.toStringAsFixed(2)} Hz';
+
+  /// Signed cents deviation (e.g. `'+0.4 c'`, `'-3.2 c'`).
+  String get centsLabel =>
+      '${cents >= 0 ? '+' : ''}${cents.toStringAsFixed(1)} c';
 }
 
 /// Smooths raw [PitchReading]s for steady tuner display:

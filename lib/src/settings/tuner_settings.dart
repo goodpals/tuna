@@ -78,6 +78,15 @@ class const TunerSettings({
   /// Whether [a4] is at the standard 440 Hz concert pitch.
   bool get isDefaultA4 => (a4 - defaultA4).abs() < 0.05;
 
+  /// Compact accidental symbol (`'#'` or `'b'`).
+  String get accidentalSymbol => useSharps ? '#' : 'b';
+
+  /// Formatted A4 reference frequency (e.g. `'440 Hz'`).
+  String get a4Label => '${a4.toStringAsFixed(0)} Hz';
+
+  /// Formatted noise gate threshold (e.g. `'-55 dB'`).
+  String get gateLabel => '${gateDb.toStringAsFixed(0)} dB';
+
   /// Encodes these settings into a JSON-compatible map.
   Map<String, Object?> toJson() => {
     'version': schemaVersion,
