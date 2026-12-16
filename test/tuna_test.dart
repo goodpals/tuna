@@ -294,6 +294,7 @@ void main() {
           meter: null,
         ),
         onOpenSettings: () {},
+        onOpenMode: () {},
         onQuit: () {},
       );
 
@@ -341,6 +342,46 @@ void main() {
       expect(popped, isTrue);
       expect(stack.current, same(root));
     });
+  });
+
+  group('TunerMode & ModeScreen', () {
+    test('guitar and bass modes use the expected frequency limits', () {
+      expect(TunerMode.guitar.minFrequency, 60.0);
+      expect(TunerMode.guitar.highpassCutoff, 55.0);
+      expect(TunerMode.bass.minFrequency, 25.0);
+      expect(TunerMode.bass.highpassCutoff, 20.0);
+    });
+
+    test('mode persists through JSON and falls back to guitar', () {
+      final json = const TunerSettings(mode: TunerMode.bass).toJson();
+      expect(TunerSettings.fromJson(json).mode, TunerMode.bass);
+      expect(TunerSettings.fromJson({'mode': 'nope'}).mode, TunerMode.guitar);
+    });
+
+    test(
+      'selects a mode with the keyboard and renders the description',
+      () async {
+        TunerMode active = TunerMode.guitar;
+        bool popped = false;
+        final screen = ModeScreen(
+          activeMode: () => active,
+          onSelectMode: (m) => active = m,
+          onBack: () => popped = true,
+          onQuit: () {},
+        );
+
+        await screen.onKey(const ArrowDownKey());
+        expect(screen.selected, TunerMode.bass);
+        await screen.onKey(const EnterKey());
+        expect(active, TunerMode.bass);
+        expect(popped, isTrue);
+        expect(screen.render(72), contains('very low'));
+
+        popped = false;
+        await screen.onKey(const CharKey('m'));
+        expect(popped, isTrue);
+      },
+    );
   });
 
   group('runCli', () {

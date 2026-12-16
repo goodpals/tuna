@@ -6,6 +6,7 @@ import '../ui/tuner_ui.dart';
 class TunerScreen({
   required final TunerViewState Function() buildState,
   required final void Function() onOpenSettings,
+  required final void Function() onOpenMode,
   required final void Function() onQuit,
   final TunerUi ui = const TunerUi(),
 }) implements Screen {
@@ -20,6 +21,8 @@ class TunerScreen({
         onQuit();
       case CharKey(char: 's' || 'S'):
         onOpenSettings();
+      case CharKey(char: 'm' || 'M'):
+        onOpenMode();
       default:
         break;
     }

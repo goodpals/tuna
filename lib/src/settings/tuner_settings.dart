@@ -1,3 +1,5 @@
+import 'tuner_mode.dart';
+
 /// Immutable user-configurable tuner settings.
 ///
 /// Serves as the single source of truth across [TunerEngine], the UI views,
@@ -21,6 +23,9 @@ class const TunerSettings({
 
   /// Whether accidentals are formatted as sharps (`#`) instead of flats (`b`).
   final bool useSharps = true,
+
+  /// Instrument range the pitch detector is tuned for.
+  final TunerMode mode = TunerMode.guitar,
 }) {
   /// Config JSON schema version.
   static const int schemaVersion = 1;
@@ -52,6 +57,7 @@ class const TunerSettings({
     final rawA4 = json['a4'];
     final rawGateDb = json['gateDb'];
     final rawUseSharps = json['useSharps'];
+    final rawMode = json['mode'];
 
     final channel = rawChannel is int && rawChannel >= 0 ? rawChannel : 0;
     final a4 = rawA4 is num && rawA4.isFinite
@@ -72,6 +78,7 @@ class const TunerSettings({
       a4: a4,
       gateDb: gateDb,
       useSharps: rawUseSharps is bool ? rawUseSharps : true,
+      mode: TunerMode.values.asNameMap()[rawMode] ?? TunerMode.guitar,
     );
   }
 
@@ -96,6 +103,7 @@ class const TunerSettings({
     'a4': a4,
     'gateDb': gateDb,
     'useSharps': useSharps,
+    'mode': mode.name,
   };
 
   /// Returns a copy of these settings with the specified fields updated.
@@ -106,6 +114,7 @@ class const TunerSettings({
     double? a4,
     double? gateDb,
     bool? useSharps,
+    TunerMode? mode,
   }) {
     final nextChannel = channel ?? this.channel;
     return TunerSettings(
@@ -115,6 +124,7 @@ class const TunerSettings({
       a4: (a4 ?? this.a4).clamp(minA4, maxA4),
       gateDb: (gateDb ?? this.gateDb).clamp(minGateDb, maxGateDb),
       useSharps: useSharps ?? this.useSharps,
+      mode: mode ?? this.mode,
     );
   }
 
@@ -126,14 +136,16 @@ class const TunerSettings({
       other.channel == channel &&
       other.a4 == a4 &&
       other.gateDb == gateDb &&
-      other.useSharps == useSharps;
+      other.useSharps == useSharps &&
+      other.mode == mode;
 
   @override
   int get hashCode =>
-      Object.hash(deviceId, deviceName, channel, a4, gateDb, useSharps);
+      Object.hash(deviceId, deviceName, channel, a4, gateDb, useSharps, mode);
 
   @override
   String toString() =>
       'TunerSettings(deviceId: $deviceId, deviceName: $deviceName, '
-      'channel: $channel, a4: $a4, gateDb: $gateDb, useSharps: $useSharps)';
+      'channel: $channel, a4: $a4, gateDb: $gateDb, useSharps: $useSharps, '
+      'mode: ${mode.name})';
 }
