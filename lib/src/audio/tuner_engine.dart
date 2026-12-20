@@ -4,13 +4,16 @@ import 'package:hum/hum.dart';
 import 'package:hum/io.dart';
 import 'package:hum_cpal/hum_cpal.dart';
 
+import '../settings/tuner_mode.dart';
 import '../settings/tuner_settings.dart';
 
 /// Live audio capture and pitch detection engine backed by `hum` + `hum_cpal`.
 ///
-/// Tuned by default for a 6-string electric guitar plugged in via DI:
-/// - Bandpass 55 Hz – 1200 Hz to remove sub-bass/DC/mains thumps and bright
-///   pick transients while keeping guitar fundamentals clean.
+/// Tuned by default for a 6-string electric guitar plugged in via DI
+/// ([TunerMode.guitar]); [TunerMode.bass] extends the low end for bass and
+/// very low tunings:
+/// - Highpass + lowpass (1200 Hz) band-limit to remove sub-bass/DC/mains thumps
+///   and bright pick transients while keeping fundamentals clean.
 /// - YIN [PitchDetector] with a 2048-sample window for steady low-E / drop
 ///   tuning tracking.
 class TunerEngine._({
@@ -23,6 +26,7 @@ class TunerEngine._({
   required var int _channel,
   required var double _a4,
   required var double _gateDb,
+  required var TunerMode _mode,
 }) {
   static const int _vectorSize = 64;
   static const int _bufferFrames = 2048;
@@ -46,6 +50,9 @@ class TunerEngine._({
 
   /// Noise gate threshold in dBFS.
   double get gateDb => _gateDb;
+
+  /// Current instrument detection mode.
+  TunerMode get mode => _mode;
 
   /// Stream of YIN pitch readings from the audio engine.
   Stream<PitchReading> get pitchReadings => _pitchController.stream;
@@ -72,6 +79,7 @@ class TunerEngine._({
     int channel = 0,
     double a4 = 440.0,
     double gateDb = -55.0,
+    TunerMode mode = TunerMode.guitar,
   }) async {
     final inCfg = device.defaultInput;
     if (inCfg == null) {
@@ -96,6 +104,7 @@ class TunerEngine._({
       channel: safeChannel,
       a4: a4,
       gateDb: gateDb,
+      mode: mode,
     );
 
     try {
@@ -145,14 +154,21 @@ class TunerEngine._({
     await _applyGraph();
   }
 
+  /// Switches the detection mode between guitar and bass.
+  Future<void> setMode(TunerMode mode) async {
+    if (mode == _mode) return;
+    _mode = mode;
+    await _applyGraph();
+  }
+
   Future<void> _applyGraph() async {
     final mic = In.mono(_channel);
 
-    // Band-limit DI guitar input (55 Hz – 1200 Hz) to strip DC/sub-rumble and
-    // bright pick transients before YIN pitch detection.
+    // Band-limit the input based on detection mode, to strip DC/sub-rumble
+    // and bright pick transients before YIN pitch detection.
     final hpf = SvfFilter(
       input: mic.outlet,
-      cutoff: const .value(55.0),
+      cutoff: .value(_mode.highpassCutoff),
     ).highpass;
     final lpf = SvfFilter(
       input: hpf,
@@ -165,7 +181,7 @@ class TunerEngine._({
       minRms: _gateDb.db,
       windowSize: 2048,
       hopSize: 256,
-      minFrequency: 60.0,
+      minFrequency: _mode.minFrequency,
       maxFrequency: 1000.0,
       threshold: 0.15,
       a4: _a4,

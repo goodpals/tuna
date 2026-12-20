@@ -115,8 +115,10 @@ class const TunerUi() {
     final a4Color = settings.isDefaultA4 ? ansiGray : ansiYellow;
     frame.splitLine(
       '${a4Color}A4 ${settings.a4Label}$ansiReset  $ansiGray·  '
-          'Gate ${settings.gateLabel}  ·  ${settings.accidentalSymbol}$ansiReset',
-      '$ansiCyan[s]$ansiReset ${ansiGray}Settings$ansiReset',
+          'Gate ${settings.gateLabel}  ·  ${settings.accidentalSymbol}  ·  '
+          '${settings.mode.shortLabel}$ansiReset',
+      '$ansiCyan[m]$ansiReset ${ansiGray}Mode$ansiReset   '
+          '$ansiCyan[s]$ansiReset ${ansiGray}Settings$ansiReset',
     );
   }
 

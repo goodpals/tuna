@@ -6,6 +6,7 @@ import 'package:hum_cpal/hum_cpal.dart';
 
 import 'audio/pitch_smoother.dart';
 import 'audio/tuner_engine.dart';
+import 'screens/mode_screen.dart';
 import 'screens/settings_screen.dart';
 import 'screens/tuner_screen.dart';
 import 'settings/settings_store.dart';
@@ -91,6 +92,7 @@ class TunerApp({
             channel: _settings.channel,
             a4: _settings.a4,
             gateDb: _settings.gateDb,
+            mode: _settings.mode,
           );
         } catch (e) {
           startupError =
@@ -217,6 +219,17 @@ class TunerApp({
       onQuit: () => finish(.quit),
     );
 
+    ModeScreen createModeScreen() => ModeScreen(
+      activeMode: () => _settings.mode,
+      onSelectMode: (mode) async {
+        smoother.reset();
+        await engine.setMode(mode);
+        await _updateSettings(_settings.copyWith(mode: engine.mode));
+      },
+      onBack: stack.pop,
+      onQuit: () => finish(.quit),
+    );
+
     stack = ScreenStack(
       initial: TunerScreen(
         buildState: () => TunerViewState(
@@ -230,6 +243,7 @@ class TunerApp({
           errorMessage: errorMessage,
         ),
         onOpenSettings: () => stack.push(createSettingsScreen()),
+        onOpenMode: () => stack.push(createModeScreen()),
         onQuit: () => finish(.quit),
       ),
     );
