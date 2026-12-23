@@ -8,7 +8,7 @@ environment:
 
 dependencies:
   args: ^2.7.0
-  hum: ^0.1.5
+  hum: ^0.1.6
   hum_cpal: ^0.1.4
   nice_json: ^1.2.0
 

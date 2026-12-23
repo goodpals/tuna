@@ -157,10 +157,10 @@ packages:
     dependency: "direct main"
     description:
       name: hum
-      sha256: eea9df709877f6e405bcc12c7486d6729aa452f24c17bd650cac8733342eda8e
+      sha256: "6eff7a06a620f6f7511424f0be83e3d3be3bfa9c6333043ac3db0dff49508dad"
       url: "https://pub.dev"
     source: hosted
-    version: "0.1.5"
+    version: "0.1.6"
   hum_cpal:
     dependency: "direct main"
     description:

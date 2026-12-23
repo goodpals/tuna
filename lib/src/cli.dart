@@ -5,7 +5,7 @@ import 'package:args/args.dart';
 import 'tuner_app.dart';
 
 /// Current `tuna` CLI version (keep in sync with `pubspec.yaml`).
-const String tunaVersion = '0.1.0';
+const String tunaVersion = '0.1.1';
 
 /// Builds the top-level CLI argument parser for `tuna`.
 ArgParser buildArgParser() => ArgParser()
